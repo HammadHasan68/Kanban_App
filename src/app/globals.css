@@ -1,26 +1,105 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root,
+[data-theme="day"] {
+  color-scheme: light;
+  --bg-canvas: #f4f7fb;
+  --bg-glow-a: rgba(79, 70, 229, 0.08);
+  --bg-glow-b: rgba(13, 148, 136, 0.07);
+  --bg-glow-c: rgba(234, 88, 12, 0.05);
+  --bg-header: rgba(255, 255, 255, 0.86);
+  --bg-column: #eaf0f7;
+  --bg-card: #ffffff;
+  --bg-card-hover: #fcfdff;
+  --bg-subtle: #e2e8f0;
+  --bg-input: #ffffff;
+  --border-subtle: #dbe4f0;
+  --border-strong: #c2d0e2;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06), 0 6px 16px -6px rgba(15, 23, 42, 0.08);
+  --shadow-card-hover: 0 6px 16px -4px rgba(15, 23, 42, 0.12), 0 2px 6px -1px rgba(79, 70, 229, 0.08);
+  --shadow-drag: 0 20px 38px -10px rgba(15, 23, 42, 0.25), 0 0 0 2px #4f46e5;
+
+  --accent-indigo: #4f46e5;
+  --accent-indigo-soft: rgba(79, 70, 229, 0.12);
+  --accent-indigo-text: #3730a3;
+
+  --accent-teal: #0d9488;
+  --accent-teal-soft: rgba(13, 148, 136, 0.13);
+  --accent-teal-text: #115e59;
+
+  --accent-coral: #ea580c;
+  --accent-coral-soft: rgba(234, 88, 12, 0.12);
+  --accent-coral-text: #9a3412;
+}
+
+[data-theme="night"] {
+  color-scheme: dark;
+  --bg-canvas: #080d1a;
+  --bg-glow-a: rgba(99, 102, 241, 0.14);
+  --bg-glow-b: rgba(20, 184, 166, 0.1);
+  --bg-glow-c: rgba(249, 115, 22, 0.07);
+  --bg-header: rgba(13, 20, 36, 0.88);
+  --bg-column: #10192d;
+  --bg-card: #18233b;
+  --bg-card-hover: #1e2c48;
+  --bg-subtle: #1e293b;
+  --bg-input: #0d1526;
+  --border-subtle: #23314d;
+  --border-strong: #35476b;
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --shadow-card: 0 2px 6px rgba(2, 6, 23, 0.45), 0 8px 20px -8px rgba(2, 6, 23, 0.55);
+  --shadow-card-hover: 0 10px 24px -6px rgba(2, 6, 23, 0.7), 0 0 0 1px rgba(99, 102, 241, 0.3);
+  --shadow-drag: 0 24px 44px -10px rgba(2, 6, 23, 0.85), 0 0 0 2px #6366f1;
+
+  --accent-indigo: #6366f1;
+  --accent-indigo-soft: rgba(99, 102, 241, 0.22);
+  --accent-indigo-text: #c7d2fe;
+
+  --accent-teal: #14b8a6;
+  --accent-teal-soft: rgba(20, 184, 166, 0.2);
+  --accent-teal-text: #99f6e4;
+
+  --accent-coral: #f97316;
+  --accent-coral-soft: rgba(249, 115, 22, 0.2);
+  --accent-coral-text: #fed7aa;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.board-backdrop {
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(circle at 12% 0%, var(--bg-glow-a) 0%, transparent 42%),
+    radial-gradient(circle at 88% 8%, var(--bg-glow-b) 0%, transparent 38%),
+    radial-gradient(circle at 52% 100%, var(--bg-glow-c) 0%, transparent 45%);
+}
+
+/* Subtle custom scrollbars for columns and horizontal board overflow */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 9999px;
 }
