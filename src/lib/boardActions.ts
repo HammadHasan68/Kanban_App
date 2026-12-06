@@ -90,6 +90,47 @@ export function findColumnByCardId(
   return columns.find((col) => col.cards.some((card) => card.id === cardId));
 }
 
+export interface CardPositionChange {
+  cardId: string;
+  columnId: string;
+  columnDbId?: number;
+  position: number;
+}
+
+/** Computes cards whose column or position index changed between two board snapshots. */
+export function computeChangedCardPositions(
+  previous: Column[],
+  next: Column[]
+): CardPositionChange[] {
+  const previousLocation = new Map<
+    string,
+    { columnId: string; position: number }
+  >();
+
+  for (const col of previous) {
+    col.cards.forEach((card, index) => {
+      previousLocation.set(card.id, { columnId: col.id, position: index });
+    });
+  }
+
+  const changes: CardPositionChange[] = [];
+  for (const col of next) {
+    col.cards.forEach((card, index) => {
+      const prev = previousLocation.get(card.id);
+      if (!prev || prev.columnId !== col.id || prev.position !== index) {
+        changes.push({
+          cardId: card.id,
+          columnId: col.id,
+          columnDbId: col.dbId,
+          position: index,
+        });
+      }
+    });
+  }
+
+  return changes;
+}
+
 /**
  * Moves a card within the same column or across columns.
  * `overId` may be another card ID or a destination column ID.

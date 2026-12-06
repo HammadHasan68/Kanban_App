@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { INITIAL_COLUMNS } from "@/data/initialBoard";
 import {
   addCard,
+  computeChangedCardPositions,
   deleteCard,
   findColumnByCardId,
   getAssigneeTone,
@@ -133,5 +134,26 @@ describe("boardActions", () => {
     expect(getInitials("   ")).toBe("?");
     expect(["indigo", "teal", "coral"]).toContain(getAssigneeTone("Elena Vance"));
     expect(getAssigneeTone("Elena Vance")).toBe(getAssigneeTone("Elena Vance"));
+  });
+
+  it("computes only changed card positions after moving across columns", () => {
+    const withDbIds = INITIAL_COLUMNS.map((col, idx) => ({
+      ...col,
+      dbId: idx + 100,
+    }));
+    const next = moveCard(withDbIds, "card-1", "col-done");
+    const changes = computeChangedCardPositions(withDbIds, next);
+
+    expect(changes).toEqual([
+      { cardId: "card-2", columnId: "col-backlog", columnDbId: 100, position: 0 },
+      { cardId: "card-3", columnId: "col-backlog", columnDbId: 100, position: 1 },
+      { cardId: "card-1", columnId: "col-done", columnDbId: 104, position: 2 },
+    ]);
+  });
+
+  it("returns no position changes when board state is unchanged", () => {
+    expect(computeChangedCardPositions(INITIAL_COLUMNS, INITIAL_COLUMNS)).toEqual(
+      []
+    );
   });
 });

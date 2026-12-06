@@ -101,4 +101,11 @@ describe("KanbanBoard component", () => {
     expect(root).toHaveAttribute("data-theme", "night");
     expect(toggle).toHaveTextContent("Day Mode");
   });
+
+  it("renders signed-in user email and sign-out control when persistence is enabled", () => {
+    render(<KanbanBoard userEmail="alex@example.com" enablePersistence />);
+
+    expect(screen.getByTestId("user-email")).toHaveTextContent("alex@example.com");
+    expect(screen.getByTestId("sign-out-btn")).toBeInTheDocument();
+  });
 });

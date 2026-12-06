@@ -8,7 +8,7 @@ interface AddCardModalProps {
   columnTitle: string;
   suggestedAssignees: string[];
   onClose: () => void;
-  onCreate: (input: CreateCardInput) => void;
+  onCreate: (input: CreateCardInput) => void | Promise<void>;
 }
 
 export default function AddCardModal({
@@ -21,19 +21,22 @@ export default function AddCardModal({
   const [details, setDetails] = useState("");
   const [assignee, setAssignee] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const titleInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     titleInputRef.current?.focus();
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !submitting) onClose();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  }, [onClose, submitting]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
+
     if (!title.trim()) {
       setError("Please enter a card title.");
       return;
@@ -43,8 +46,16 @@ export default function AddCardModal({
       return;
     }
 
-    onCreate({ title, details, assignee });
-    onClose();
+    setSubmitting(true);
+    try {
+      await onCreate({ title, details, assignee });
+      onClose();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to save card. Please retry."
+      );
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -230,8 +241,9 @@ export default function AddCardModal({
             <button
               type="button"
               onClick={onClose}
+              disabled={submitting}
               data-testid="cancel-card-btn"
-              className="cursor-pointer rounded-xl border px-4 py-2 text-xs font-semibold transition-opacity hover:opacity-80"
+              className="cursor-pointer rounded-xl border px-4 py-2 text-xs font-semibold transition-opacity hover:opacity-80 disabled:opacity-50"
               style={{
                 borderColor: "var(--border-strong)",
                 color: "var(--text-secondary)",
@@ -241,11 +253,12 @@ export default function AddCardModal({
             </button>
             <button
               type="submit"
+              disabled={submitting}
               data-testid="submit-card-btn"
-              className="cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
+              className="cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
               style={{ backgroundColor: "var(--accent-indigo)" }}
             >
-              Create Card
+              {submitting ? "Creating..." : "Create Card"}
             </button>
           </div>
         </form>

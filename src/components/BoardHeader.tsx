@@ -1,6 +1,6 @@
 "use client";
 
-import { Moon, Sun } from "lucide-react";
+import { LogOut, Moon, Sun } from "lucide-react";
 import type { ThemeMode } from "@/types/kanban";
 
 interface BoardHeaderProps {
@@ -8,6 +8,8 @@ interface BoardHeaderProps {
   totalCards: number;
   theme: ThemeMode;
   onToggleTheme: () => void;
+  userEmail?: string;
+  onSignOut?: () => void;
 }
 
 export default function BoardHeader({
@@ -15,6 +17,8 @@ export default function BoardHeader({
   totalCards,
   theme,
   onToggleTheme,
+  userEmail,
+  onSignOut,
 }: BoardHeaderProps) {
   const isNight = theme === "night";
 
@@ -122,6 +126,40 @@ export default function BoardHeader({
               </>
             )}
           </button>
+
+          {onSignOut && (
+            <div className="flex items-center gap-2">
+              {userEmail && (
+                <span
+                  data-testid="user-email"
+                  className="hidden max-w-[180px] truncate rounded-full border px-3 py-1.5 text-xs font-medium lg:inline-block"
+                  style={{
+                    backgroundColor: "var(--bg-card)",
+                    borderColor: "var(--border-subtle)",
+                    color: "var(--text-secondary)",
+                  }}
+                >
+                  {userEmail}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={onSignOut}
+                data-testid="sign-out-btn"
+                aria-label="Sign out"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition-all hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2"
+                style={{
+                  backgroundColor: "var(--bg-card)",
+                  borderColor: "var(--border-strong)",
+                  color: "var(--text-primary)",
+                  outlineColor: "var(--accent-coral)",
+                }}
+              >
+                <LogOut className="h-3.5 w-3.5" style={{ color: "var(--accent-coral)" }} />
+                <span>Sign Out</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </header>

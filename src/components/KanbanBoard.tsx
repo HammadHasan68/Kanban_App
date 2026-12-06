@@ -24,18 +24,39 @@ import KanbanColumn from "@/components/KanbanColumn";
 import { INITIAL_COLUMNS } from "@/data/initialBoard";
 import {
   addCard,
+  computeChangedCardPositions,
   deleteCard,
   findColumnByCardId,
   moveCard,
   renameColumn,
 } from "@/lib/boardActions";
+import { createClient as createBrowserSupabaseClient } from "@/lib/supabase/client";
+import {
+  persistCardMoves,
+  persistColumnRename,
+  persistCreateCard,
+  persistDeleteCard,
+} from "@/lib/supabase/kanbanRepository";
 import type { CardItem, Column, CreateCardInput, ThemeMode } from "@/types/kanban";
 
-export default function KanbanBoard() {
-  const [columns, setColumns] = useState<Column[]>(INITIAL_COLUMNS);
+interface KanbanBoardProps {
+  initialColumns?: Column[];
+  userEmail?: string;
+  enablePersistence?: boolean;
+  onSignOut?: () => void | Promise<void>;
+}
+
+export default function KanbanBoard({
+  initialColumns = INITIAL_COLUMNS,
+  userEmail,
+  enablePersistence = false,
+  onSignOut,
+}: KanbanBoardProps) {
+  const [columns, setColumns] = useState<Column[]>(initialColumns);
   const [theme, setTheme] = useState<ThemeMode>("day");
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
   const [composerColumnId, setComposerColumnId] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const dragSnapshotRef = useRef<Column[] | null>(null);
 
   useEffect(() => {
@@ -152,26 +173,57 @@ export default function KanbanBoard() {
       if (!sourceCol || !targetCol || sourceCol.id === targetCol.id) {
         return prev;
       }
-      return moveCard(prev, activeId, overId);
+      const next = moveCard(prev, activeId, overId);
+      columnsRef.current = next;
+      return next;
     });
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     setActiveCardId(null);
+    const snapshot = dragSnapshotRef.current;
     dragSnapshotRef.current = null;
 
-    if (!over) return;
+    if (!over) {
+      if (snapshot) {
+        columnsRef.current = snapshot;
+        setColumns(snapshot);
+      }
+      return;
+    }
 
     const activeId = String(active.id);
     const overId = String(over.id);
-    if (activeId !== overId) {
-      setColumns((prev) => moveCard(prev, activeId, overId));
+    const nextColumns =
+      activeId !== overId
+        ? moveCard(columnsRef.current, activeId, overId)
+        : columnsRef.current;
+
+    columnsRef.current = nextColumns;
+    setColumns(nextColumns);
+
+    if (enablePersistence && snapshot) {
+      const changes = computeChangedCardPositions(snapshot, nextColumns);
+      if (changes.length > 0) {
+        setSyncError(null);
+        const supabase = createBrowserSupabaseClient();
+        void persistCardMoves(supabase, changes).catch((err) => {
+          columnsRef.current = snapshot;
+          setColumns(snapshot);
+          setSyncError(
+            err instanceof Error
+              ? err.message
+              : "Unable to save card movement."
+          );
+        });
+      }
     }
   };
 
   const handleDragCancel = () => {
     if (dragSnapshotRef.current) {
+      columnsRef.current = dragSnapshotRef.current;
       setColumns(dragSnapshotRef.current);
     }
     dragSnapshotRef.current = null;
@@ -179,16 +231,90 @@ export default function KanbanBoard() {
   };
 
   const handleRenameColumn = (columnId: string, nextTitle: string) => {
-    setColumns((prev) => renameColumn(prev, columnId, nextTitle));
+    const trimmed = nextTitle.trim();
+    if (!trimmed) return;
+
+    const snapshot = columnsRef.current;
+    const targetColumn = snapshot.find((col) => col.id === columnId);
+    if (!targetColumn || targetColumn.title === trimmed) return;
+
+    const next = renameColumn(snapshot, columnId, trimmed);
+    columnsRef.current = next;
+    setColumns(next);
+
+    if (enablePersistence) {
+      setSyncError(null);
+      const supabase = createBrowserSupabaseClient();
+      void persistColumnRename(supabase, targetColumn, trimmed).catch((err) => {
+        columnsRef.current = snapshot;
+        setColumns(snapshot);
+        setSyncError(
+          err instanceof Error ? err.message : "Unable to rename column."
+        );
+      });
+    }
   };
 
-  const handleCreateCard = (input: CreateCardInput) => {
+  const handleCreateCard = async (input: CreateCardInput) => {
     if (!composerColumnId) return;
-    setColumns((prev) => addCard(prev, composerColumnId, input));
+
+    const currentColumns = columnsRef.current;
+    const targetColumn = currentColumns.find((col) => col.id === composerColumnId);
+    if (!targetColumn) return;
+
+    if (!enablePersistence) {
+      const next = addCard(currentColumns, composerColumnId, input);
+      columnsRef.current = next;
+      setColumns(next);
+      return;
+    }
+
+    setSyncError(null);
+    const supabase = createBrowserSupabaseClient();
+    const createdCard = await persistCreateCard(
+      supabase,
+      targetColumn,
+      input,
+      targetColumn.cards.length
+    );
+
+    setColumns((prev) => {
+      const next = prev.map((col) =>
+        col.id === composerColumnId
+          ? { ...col, cards: [...col.cards, createdCard] }
+          : col
+      );
+      columnsRef.current = next;
+      return next;
+    });
   };
 
   const handleDeleteCard = (columnId: string, cardId: string) => {
-    setColumns((prev) => deleteCard(prev, columnId, cardId));
+    const snapshot = columnsRef.current;
+    const next = deleteCard(snapshot, columnId, cardId);
+    columnsRef.current = next;
+    setColumns(next);
+
+    if (enablePersistence) {
+      setSyncError(null);
+      const supabase = createBrowserSupabaseClient();
+      void persistDeleteCard(supabase, cardId).catch((err) => {
+        columnsRef.current = snapshot;
+        setColumns(snapshot);
+        setSyncError(
+          err instanceof Error ? err.message : "Unable to delete card."
+        );
+      });
+    }
+  };
+
+  const handleSignOut = async () => {
+    if (onSignOut) {
+      await onSignOut();
+      return;
+    }
+    const supabase = createBrowserSupabaseClient();
+    await supabase.auth.signOut();
   };
 
   return (
@@ -204,7 +330,35 @@ export default function KanbanBoard() {
         onToggleTheme={() =>
           setTheme((prev) => (prev === "day" ? "night" : "day"))
         }
+        userEmail={userEmail}
+        onSignOut={onSignOut || enablePersistence ? handleSignOut : undefined}
       />
+
+      {syncError && (
+        <div
+          role="alert"
+          data-testid="board-sync-error"
+          className="mx-auto mt-3 flex w-full max-w-[1640px] items-center justify-between gap-4 px-4 sm:px-8"
+        >
+          <div
+            className="flex w-full items-center justify-between rounded-xl border px-4 py-2.5 text-xs font-medium"
+            style={{
+              backgroundColor: "var(--accent-coral-soft)",
+              borderColor: "var(--accent-coral)",
+              color: "var(--accent-coral-text)",
+            }}
+          >
+            <span>{syncError}</span>
+            <button
+              type="button"
+              onClick={() => setSyncError(null)}
+              className="cursor-pointer font-semibold underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
 
       <main className="mx-auto flex w-full max-w-[1640px] flex-1 flex-col px-4 py-6 sm:px-8">
         <DndContext

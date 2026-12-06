@@ -7,6 +7,7 @@ export interface CardItem {
 
 export interface Column {
   id: string;
+  dbId?: number;
   title: string;
   cards: CardItem[];
 }
