@@ -59,7 +59,7 @@ function mapRowsToColumns(
 
 /**
  * Loads the signed-in user's five columns and cards from Supabase.
- * Seeds the default five columns and initial sample cards on a user's first visit.
+ * Seeds the default columns on a user's first visit and sample cards on an empty board.
  */
 export async function loadOrSeedBoard(
   supabase: SupabaseClient,
@@ -87,13 +87,12 @@ export async function loadOrSeedBoard(
       position: index,
     }));
 
-    const { data: insertedCols, error: insertColError } = await supabase
+    const { error: insertColError } = await supabase
       .from("kanban_columns")
       .upsert(seedColumns, {
         onConflict: "user_id,slot_key",
         ignoreDuplicates: true,
-      })
-      .select("id, slot_key, title, position");
+      });
 
     if (insertColError) {
       return { status: "error", message: insertColError.message };
@@ -110,34 +109,9 @@ export async function loadOrSeedBoard(
 
     columns = (refetchedCols ?? []) as DbColumnRow[];
 
-    if ((insertedCols?.length ?? 0) > 0 && columns.length > 0) {
-      const colIdBySlot = new Map(columns.map((c) => [c.slot_key, c.id]));
-      const seedCards = INITIAL_COLUMNS.flatMap((col) => {
-        const dbColumnId = colIdBySlot.get(col.id);
-        if (!dbColumnId) return [];
-        return col.cards.map((card, cardIndex) => ({
-          user_id: userId,
-          column_id: dbColumnId,
-          title: card.title,
-          details: card.details,
-          assignee: card.assignee,
-          position: cardIndex,
-        }));
-      });
-
-      if (seedCards.length > 0) {
-        const { error: seedCardsError } = await supabase
-          .from("kanban_cards")
-          .insert(seedCards);
-
-        if (seedCardsError) {
-          return { status: "error", message: seedCardsError.message };
-        }
-      }
-    }
   }
 
-  const { data: cardRows, error: cardError } = await supabase
+  let { data: cardRows, error: cardError } = await supabase
     .from("kanban_cards")
     .select("id, column_id, title, details, assignee, position")
     .order("position", { ascending: true })
@@ -145,6 +119,35 @@ export async function loadOrSeedBoard(
 
   if (cardError) {
     return { status: "error", message: cardError.message };
+  }
+
+  if ((cardRows ?? []).length === 0 && columns.length > 0) {
+    const colIdBySlot = new Map(columns.map((c) => [c.slot_key, c.id]));
+    const seedCards = INITIAL_COLUMNS.flatMap((col) => {
+      const dbColumnId = colIdBySlot.get(col.id);
+      if (!dbColumnId) return [];
+      return col.cards.map((card, cardIndex) => ({
+        user_id: userId,
+        column_id: dbColumnId,
+        title: card.title,
+        details: card.details,
+        assignee: card.assignee,
+        position: cardIndex,
+      }));
+    });
+
+    if (seedCards.length > 0) {
+      const { data: seededCards, error: seedCardsError } = await supabase
+        .from("kanban_cards")
+        .insert(seedCards)
+        .select("id, column_id, title, details, assignee, position");
+
+      if (seedCardsError) {
+        return { status: "error", message: seedCardsError.message };
+      }
+
+      cardRows = seededCards;
+    }
   }
 
   return {

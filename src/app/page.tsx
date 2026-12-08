@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import BoardShell from "@/components/BoardShell";
 import SchemaSetupNotice from "@/components/SchemaSetupNotice";
 import { createClient } from "@/lib/supabase/server";
@@ -32,6 +33,9 @@ function BoardLoadingFallback() {
 }
 
 async function AuthenticatedBoard() {
+  // The authenticated board is request-specific; defer it outside prerendering.
+  await connection();
+
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
   const userId = claimsData?.claims?.sub;
