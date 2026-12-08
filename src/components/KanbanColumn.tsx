@@ -40,6 +40,7 @@ interface KanbanColumnProps {
   onRename: (columnId: string, nextTitle: string) => void;
   onOpenAddCard: (columnId: string) => void;
   onDeleteCard: (columnId: string, cardId: string) => void;
+  onEditCard: (cardId: string) => void;
 }
 
 export default function KanbanColumn({
@@ -48,6 +49,7 @@ export default function KanbanColumn({
   onRename,
   onOpenAddCard,
   onDeleteCard,
+  onEditCard,
 }: KanbanColumnProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [draftTitle, setDraftTitle] = useState(column.title);
@@ -174,6 +176,7 @@ export default function KanbanColumn({
                 key={card.id}
                 card={card}
                 onDelete={(cardId) => onDeleteCard(column.id, cardId)}
+                onEdit={onEditCard}
               />
             ))
           ) : (

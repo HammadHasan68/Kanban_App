@@ -15,7 +15,7 @@ describe("KanbanBoard component", () => {
 
     expect(screen.getByText("Audit design system tokens")).toBeInTheDocument();
     expect(screen.getAllByText("Elena Vance").length).toBeGreaterThan(0);
-    expect(screen.getByTestId("total-cards-count")).toHaveTextContent("11 cards");
+    expect(screen.getByTestId("task-progress-count")).toHaveTextContent("2 of 11 tasks done");
   });
 
   it("renames a column inline and supports Escape cancel", async () => {
@@ -70,7 +70,7 @@ describe("KanbanBoard component", () => {
     expect(within(doneColumn).getByText("Publish launch metrics")).toBeInTheDocument();
     expect(within(doneColumn).getByText("Noah Patel")).toBeInTheDocument();
     expect(screen.getByTestId("column-count-col-done")).toHaveTextContent("3");
-    expect(screen.getByTestId("total-cards-count")).toHaveTextContent("12 cards");
+    expect(screen.getByTestId("task-progress-count")).toHaveTextContent("2 of 12 tasks done");
   });
 
   it("deletes a card from its column", async () => {
@@ -83,7 +83,28 @@ describe("KanbanBoard component", () => {
       screen.queryByText("Audit design system tokens")
     ).not.toBeInTheDocument();
     expect(screen.getByTestId("column-count-col-backlog")).toHaveTextContent("2");
-    expect(screen.getByTestId("total-cards-count")).toHaveTextContent("10 cards");
+    expect(screen.getByTestId("task-progress-count")).toHaveTextContent("2 of 10 tasks done");
+  });
+
+  it("edits a card's title, details, and responsible person", async () => {
+    const user = userEvent.setup();
+    render(<KanbanBoard />);
+
+    await user.click(screen.getByTestId("edit-card-card-1"));
+    expect(screen.getByTestId("add-card-modal")).toHaveTextContent("Edit Task Card");
+    expect(screen.getByTestId("card-title-input")).toHaveValue("Audit design system tokens");
+    await user.clear(screen.getByTestId("card-title-input"));
+    await user.type(screen.getByTestId("card-title-input"), "Review design tokens");
+    await user.clear(screen.getByTestId("card-details-input"));
+    await user.type(screen.getByTestId("card-details-input"), "Check accessible contrast.");
+    await user.clear(screen.getByTestId("card-assignee-input"));
+    await user.type(screen.getByTestId("card-assignee-input"), "Jordan Lee");
+    await user.click(screen.getByTestId("submit-card-btn"));
+
+    expect(screen.queryByTestId("add-card-modal")).not.toBeInTheDocument();
+    expect(screen.getByText("Review design tokens")).toBeInTheDocument();
+    expect(screen.getByText("Check accessible contrast.")).toBeInTheDocument();
+    expect(screen.getByText("Jordan Lee")).toBeInTheDocument();
   });
 
   it("toggles between day and night mode", async () => {

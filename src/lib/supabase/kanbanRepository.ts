@@ -237,6 +237,28 @@ export async function persistDeleteCard(
   }
 }
 
+export async function persistUpdateCard(
+  supabase: SupabaseClient,
+  cardId: string,
+  input: CreateCardInput
+): Promise<void> {
+  const numericId = Number(cardId);
+  if (!Number.isInteger(numericId)) {
+    throw new Error("Invalid card identifier.");
+  }
+
+  const { error } = await supabase
+    .from("kanban_cards")
+    .update({
+      title: input.title.trim(),
+      details: input.details.trim(),
+      assignee: input.assignee.trim(),
+    })
+    .eq("id", numericId);
+
+  if (error) throw new Error(error.message);
+}
+
 export async function persistCardMoves(
   supabase: SupabaseClient,
   changes: CardPositionChange[]

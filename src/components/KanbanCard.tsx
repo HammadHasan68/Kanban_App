@@ -2,7 +2,7 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, Trash2 } from "lucide-react";
+import { GripVertical, Pencil, Trash2 } from "lucide-react";
 import {
   getAssigneeTone,
   getInitials,
@@ -35,9 +35,10 @@ interface CardSurfaceProps {
   card: CardItem;
   isOverlay?: boolean;
   onDelete?: () => void;
+  onEdit?: () => void;
 }
 
-export function CardSurface({ card, isOverlay = false, onDelete }: CardSurfaceProps) {
+export function CardSurface({ card, isOverlay = false, onDelete, onEdit }: CardSurfaceProps) {
   const tone = TONE_STYLES[getAssigneeTone(card.assignee)];
   const initials = getInitials(card.assignee);
 
@@ -71,26 +72,41 @@ export function CardSurface({ card, isOverlay = false, onDelete }: CardSurfacePr
           </h3>
         </div>
 
-        {onDelete && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete();
-            }}
-            onPointerDown={(e) => e.stopPropagation()}
-            aria-label={`Delete card ${card.title}`}
-            data-testid={`delete-card-${card.id}`}
-            className="shrink-0 cursor-pointer rounded-lg p-1.5 opacity-70 transition-all hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 sm:opacity-0 sm:group-hover:opacity-100"
-            style={{
-              color: "var(--accent-coral)",
-              backgroundColor: "transparent",
-              outlineColor: "var(--accent-coral)",
-            }}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        )}
+        <div className="flex shrink-0 items-center gap-1">
+          {onEdit && (
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onEdit(); }}
+              onPointerDown={(e) => e.stopPropagation()}
+              aria-label={`Edit card ${card.title}`}
+              data-testid={`edit-card-${card.id}`}
+              className="cursor-pointer rounded-lg p-1.5 opacity-70 transition-all hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 sm:opacity-0 sm:group-hover:opacity-100"
+              style={{ color: "var(--accent-indigo)" }}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {onDelete && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete();
+              }}
+              onPointerDown={(e) => e.stopPropagation()}
+              aria-label={`Delete card ${card.title}`}
+              data-testid={`delete-card-${card.id}`}
+              className="shrink-0 cursor-pointer rounded-lg p-1.5 opacity-70 transition-all hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 sm:opacity-0 sm:group-hover:opacity-100"
+              style={{
+                color: "var(--accent-coral)",
+                backgroundColor: "transparent",
+                outlineColor: "var(--accent-coral)",
+              }}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
       </div>
 
       {card.details && (
@@ -126,9 +142,10 @@ export function CardSurface({ card, isOverlay = false, onDelete }: CardSurfacePr
 interface KanbanCardProps {
   card: CardItem;
   onDelete: (cardId: string) => void;
+  onEdit: (cardId: string) => void;
 }
 
-export default function KanbanCard({ card, onDelete }: KanbanCardProps) {
+export default function KanbanCard({ card, onDelete, onEdit }: KanbanCardProps) {
   const {
     attributes,
     listeners,
@@ -172,7 +189,7 @@ export default function KanbanCard({ card, onDelete }: KanbanCardProps) {
       {...attributes}
       {...listeners}
     >
-      <CardSurface card={card} onDelete={() => onDelete(card.id)} />
+      <CardSurface card={card} onDelete={() => onDelete(card.id)} onEdit={() => onEdit(card.id)} />
     </div>
   );
 }

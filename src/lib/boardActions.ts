@@ -82,6 +82,31 @@ export function deleteCard(
   );
 }
 
+/** Updates the editable fields of a card in its current column. */
+export function updateCard(
+  columns: Column[],
+  columnId: string,
+  cardId: string,
+  input: CreateCardInput
+): Column[] {
+  const title = input.title.trim();
+  const assignee = input.assignee.trim();
+  if (!title || !assignee) return columns;
+
+  return columns.map((col) =>
+    col.id === columnId
+      ? {
+          ...col,
+          cards: col.cards.map((card) =>
+            card.id === cardId
+              ? { ...card, title, details: input.details.trim(), assignee }
+              : card
+          ),
+        }
+      : col
+  );
+}
+
 /** Finds the column containing a given card ID. */
 export function findColumnByCardId(
   columns: Column[],

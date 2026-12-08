@@ -4,8 +4,8 @@ import { LogOut, Moon, Sun } from "lucide-react";
 import type { ThemeMode } from "@/types/kanban";
 
 interface BoardHeaderProps {
-  totalColumns: number;
-  totalCards: number;
+  completedTasks: number;
+  totalTasks: number;
   theme: ThemeMode;
   onToggleTheme: () => void;
   userEmail?: string;
@@ -13,8 +13,8 @@ interface BoardHeaderProps {
 }
 
 export default function BoardHeader({
-  totalColumns,
-  totalCards,
+  completedTasks,
+  totalTasks,
   theme,
   onToggleTheme,
   userEmail,
@@ -93,11 +93,7 @@ export default function BoardHeader({
               className="h-2 w-2 rounded-full"
               style={{ backgroundColor: "var(--accent-teal)" }}
             />
-            <span>{totalColumns} columns</span>
-            <span aria-hidden="true" style={{ color: "var(--border-strong)" }}>
-              /
-            </span>
-            <span data-testid="total-cards-count">{totalCards} cards</span>
+            <span data-testid="task-progress-count">{completedTasks} of {totalTasks} tasks done</span>
           </div>
 
           <button

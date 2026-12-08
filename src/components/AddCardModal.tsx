@@ -2,13 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import type { CreateCardInput } from "@/types/kanban";
+import type { CardItem, CreateCardInput } from "@/types/kanban";
 
 interface AddCardModalProps {
   columnTitle: string;
   suggestedAssignees: string[];
   onClose: () => void;
-  onCreate: (input: CreateCardInput) => void | Promise<void>;
+  onCreate?: (input: CreateCardInput) => void | Promise<void>;
+  card?: CardItem;
+  onEdit?: (input: CreateCardInput) => void | Promise<void>;
 }
 
 export default function AddCardModal({
@@ -16,10 +18,12 @@ export default function AddCardModal({
   suggestedAssignees,
   onClose,
   onCreate,
+  card,
+  onEdit,
 }: AddCardModalProps) {
-  const [title, setTitle] = useState("");
-  const [details, setDetails] = useState("");
-  const [assignee, setAssignee] = useState("");
+  const [title, setTitle] = useState(card?.title ?? "");
+  const [details, setDetails] = useState(card?.details ?? "");
+  const [assignee, setAssignee] = useState(card?.assignee ?? "");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const titleInputRef = useRef<HTMLInputElement>(null);
@@ -48,7 +52,8 @@ export default function AddCardModal({
 
     setSubmitting(true);
     try {
-      await onCreate({ title, details, assignee });
+      if (card && onEdit) await onEdit({ title, details, assignee });
+      else if (onCreate) await onCreate({ title, details, assignee });
       onClose();
     } catch (err) {
       setError(
@@ -91,7 +96,7 @@ export default function AddCardModal({
               id="add-card-modal-title"
               className="mt-2 text-lg font-semibold tracking-tight"
             >
-              New Task Card
+              {card ? "Edit Task Card" : "New Task Card"}
             </h2>
           </div>
 
@@ -258,7 +263,7 @@ export default function AddCardModal({
               className="cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
               style={{ backgroundColor: "var(--accent-indigo)" }}
             >
-              {submitting ? "Creating..." : "Create Card"}
+              {submitting ? "Saving..." : card ? "Save Changes" : "Create Card"}
             </button>
           </div>
         </form>

@@ -29,6 +29,7 @@ import {
   findColumnByCardId,
   moveCard,
   renameColumn,
+  updateCard,
 } from "@/lib/boardActions";
 import { createClient as createBrowserSupabaseClient } from "@/lib/supabase/client";
 import {
@@ -36,6 +37,7 @@ import {
   persistColumnRename,
   persistCreateCard,
   persistDeleteCard,
+  persistUpdateCard,
 } from "@/lib/supabase/kanbanRepository";
 import type { CardItem, Column, CreateCardInput, ThemeMode } from "@/types/kanban";
 
@@ -56,6 +58,7 @@ export default function KanbanBoard({
   const [theme, setTheme] = useState<ThemeMode>("day");
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
   const [composerColumnId, setComposerColumnId] = useState<string | null>(null);
+  const [editingCardId, setEditingCardId] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const dragSnapshotRef = useRef<Column[] | null>(null);
 
@@ -127,6 +130,10 @@ export default function KanbanBoard({
     () => columns.reduce((sum, col) => sum + col.cards.length, 0),
     [columns]
   );
+  const completedTasks = useMemo(
+    () => columns.find((col) => col.id === "col-done")?.cards.length ?? 0,
+    [columns]
+  );
 
   const suggestedAssignees = useMemo(() => {
     const unique = new Set<string>();
@@ -151,6 +158,14 @@ export default function KanbanBoard({
     () => columns.find((col) => col.id === composerColumnId) ?? null,
     [columns, composerColumnId]
   );
+  const editingCard = useMemo(() => {
+    if (!editingCardId) return null;
+    for (const col of columns) {
+      const card = col.cards.find((item) => item.id === editingCardId);
+      if (card) return { column: col, card };
+    }
+    return null;
+  }, [columns, editingCardId]);
 
   const handleDragStart = (event: DragStartEvent) => {
     dragSnapshotRef.current = columns;
@@ -308,6 +323,28 @@ export default function KanbanBoard({
     }
   };
 
+  const handleEditCard = async (cardId: string, input: CreateCardInput) => {
+    const snapshot = columnsRef.current;
+    const column = findColumnByCardId(snapshot, cardId);
+    if (!column) return;
+
+    const next = updateCard(snapshot, column.id, cardId, input);
+    columnsRef.current = next;
+    setColumns(next);
+
+    if (enablePersistence) {
+      setSyncError(null);
+      try {
+        await persistUpdateCard(createBrowserSupabaseClient(), cardId, input);
+      } catch (err) {
+        columnsRef.current = snapshot;
+        setColumns(snapshot);
+        setSyncError(err instanceof Error ? err.message : "Unable to update card.");
+        throw err;
+      }
+    }
+  };
+
   const handleSignOut = async () => {
     if (onSignOut) {
       await onSignOut();
@@ -324,8 +361,8 @@ export default function KanbanBoard({
       className="board-backdrop flex min-h-screen flex-col transition-colors"
     >
       <BoardHeader
-        totalColumns={columns.length}
-        totalCards={totalCards}
+        completedTasks={completedTasks}
+        totalTasks={totalCards}
         theme={theme}
         onToggleTheme={() =>
           setTheme((prev) => (prev === "day" ? "night" : "day"))
@@ -382,6 +419,7 @@ export default function KanbanBoard({
                 onRename={handleRenameColumn}
                 onOpenAddCard={setComposerColumnId}
                 onDeleteCard={handleDeleteCard}
+                onEditCard={setEditingCardId}
               />
             ))}
           </div>
@@ -398,6 +436,17 @@ export default function KanbanBoard({
           suggestedAssignees={suggestedAssignees}
           onClose={() => setComposerColumnId(null)}
           onCreate={handleCreateCard}
+        />
+      )}
+
+      {editingCard && (
+        <AddCardModal
+          key={editingCard.card.id}
+          columnTitle={editingCard.column.title}
+          suggestedAssignees={suggestedAssignees}
+          card={editingCard.card}
+          onClose={() => setEditingCardId(null)}
+          onEdit={(input) => handleEditCard(editingCard.card.id, input)}
         />
       )}
     </div>
